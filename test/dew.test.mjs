@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { air, dewPoint, enthalpy, makeup, saturationPressure, saturationRatio, sourceAir, sourcePressure } from '../src/air.mjs';
 import { bypass, cool, reheat } from '../src/coil.mjs';
-import { mix, passStage, replayRoute, routesFrom, startRoute, summarize } from '../src/route.mjs';
+import { mix, passStage, replayRoute, routesFrom, startRoute, stages, summarize } from '../src/route.mjs';
 import { openStation, readPlate, verdict, witness } from '../src/receiver.mjs';
 import { pack, sealRoute, unpack } from '../src/archive.mjs';
 import { plateCsv, routeCsv, thermalImage } from '../src/evidence.mjs';
@@ -198,4 +198,76 @@ test('evidence separates real zero from never measured in receiving CSV', () => 
 test('evidence only exports physically recorded stages from an open archive', () => {
   assert.equal(routeCsv(wet).trim().split('\n').length, 2);
   assert.equal(plateCsv(openStation(seal, 'standard')).trim().split('\n').length, 1);
+});
+
+test('route keeps the main drying line on the genuinely precooled wet original', () => {
+  const dryPrecooled = passStage(startRoute('dry'));
+  assert.equal(dryPrecooled.steps[0].stage, 'prime');
+  assert.throws(() => passStage(dryPrecooled, null), /18 g\/kg wet/);
+  assert.throws(() => passStage(dryPrecooled, 12), /18 g\/kg wet/);
+  assert.throws(() => routesFrom(dryPrecooled, caps), /18 g\/kg wet/);
+  // the dry original still exists for its own independent 18 C witness plate
+  assert.equal(witness(dryPrecooled.steps[0].outlet, 18).waterKg, 0);
+});
+
+test('route shares one 24 C thermal card between equal masses of two distinct originals', () => {
+  const wet24 = wet.steps[0].outlet;
+  const dry24 = dry.steps[0].outlet;
+  assert.equal(wet24.temperature, dry24.temperature);
+  assert.equal(wet24.dryKg, dry24.dryKg);
+  assert.notEqual(wet24.vapor, dry24.vapor);
+  assert.deepEqual(thermalImage(wet24.temperature, 64, 48), thermalImage(dry24.temperature, 64, 48));
+  const wetWitness = witness(wet24, 18);
+  const dryWitness = witness(dry24, 18);
+  assert.equal(wetWitness.inlet.dryKg, dryWitness.inlet.dryKg);
+  near(wetWitness.waterKg, .005094799715871174);
+  assert.equal(dryWitness.waterKg, 0);
+});
+
+test('route keeps one independent drain bottle per coil and dry mass on the air path', () => {
+  assert.equal(wet.steps[0].waterKg, 0);
+  assert.equal(dry.steps[0].waterKg, 0);
+  const early = passStage(wet, 12);
+  assert.equal(early.steps[0].waterKg, 0);
+  assert.equal(early.steps[1].outlet.dryKg, wet.steps[0].outlet.dryKg);
+  near(early.steps[1].waterKg, .009285767066781492);
+  const mixed = passStage(early, null);
+  assert.equal(mixed.steps[2].waterKg, 0);
+  assert.equal(mixed.steps[2].outlet.dryKg, 1.45);
+});
+
+test('archive resumes a narrow-screen partial order without changing the real first stage', () => {
+  const partial = passStage(wet, 12);
+  const ticket = { settings: [null, null, null], caps };
+  const reopened = unpack(pack('source', { run: partial, ticket })).data;
+  assert.deepEqual(reopened.run, partial);
+  assert.deepEqual(reopened.ticket, ticket);
+  const finished = reopened.ticket.settings.reduce((part, setting) => passStage(part, setting), reopened.run);
+  assert.equal(finished.steps.length, stages.length);
+  assert.deepEqual(finished.steps[0], partial.steps[0]);
+  assert.equal(sealRoute(finished).id, seal.id);
+});
+
+test('archive rejects pressure edits and a small sample borrowed from another station', () => {
+  const standard = readPlate(openStation(seal, 'standard'));
+  const highPressure = inspected('pressure');
+  const swapped = { ...standard, samples: [highPressure.samples[0]] };
+  assert.throws(() => unpack(pack('station', swapped)), /different sample/);
+  assert.throws(() => unpack(pack('station', { ...standard, station: 'pressure' })), /different sample/);
+});
+
+test('archive stores the covered station after its first true zero and resumes into the blind plate', () => {
+  const hood = readPlate(openStation(seal, 'hood'));
+  assert.equal(hood.samples[0].waterKg, 0);
+  const reopened = unpack(pack('station', hood)).data;
+  const finished = readPlate(reopened);
+  assert.equal(finished.samples[1].waterKg, null);
+  assert.equal(verdict(finished), 'Pending');
+});
+
+test('route records the tight 26 kJ / 13 C no-solution while keeping the real precool', () => {
+  assert.deepEqual(routesFrom(wet, { electric: 26, dew: 13 }).frontier, []);
+  assert.equal(wet.steps.length, 1);
+  assert.ok(wet.steps[0].heat > 0);
+  assert.equal(wet.steps[0].electric, 0);
 });

@@ -21,6 +21,9 @@ export function mix(inlet, addition) {
 
 export function passStage(run, setting = null) {
   const stage = stages[run.steps.length];
+  if (stage !== 'prime' && run.source !== 'wet') {
+    throw new Error('The main drying line continues only from the genuinely precooled 18 g/kg wet original.');
+  }
   const inlet = run.steps.at(-1)?.outlet ?? sourceAir(run.source);
   let read;
   let electric = 0;

@@ -1,4 +1,4 @@
-import { dewPoint, firstOutlet, receiving, sourceAir } from './air.mjs';
+import { dewPoint, enthalpy, firstOutlet, receiving, sourceAir } from './air.mjs';
 import { passStage, routesFrom, stageNames, stages, startRoute, summarize } from './route.mjs';
 import { openStation, readPlate, verdict, witness } from './receiver.mjs';
 import { pack, sealRoute, unpack } from './archive.mjs';
@@ -120,6 +120,7 @@ function renderRun() {
   for (const step of run.steps) {
     const name = ['early', 'late'].includes(step.stage) ? `${stageNames[step.stage]} · ${mode(step.setting)}` : stageNames[step.stage];
     row(steps, [name, `${fmt(step.inlet.temperature)} → ${fmt(step.outlet.temperature)}`, fmt(step.outlet.dryKg), fmt(step.outlet.vapor * 1000),
+      `${fmt(enthalpy(step.inlet))} → ${fmt(enthalpy(step.outlet))}`,
       fmt(step.waterKg * 1000), fmt(step.heat), fmt(step.electric)]);
   }
   const stats = get('stats');
