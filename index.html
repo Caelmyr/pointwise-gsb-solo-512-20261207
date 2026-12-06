@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dew Ledger</title>
+  <link rel="stylesheet" href="dew.css">
+</head>
+<body>
+  <main>
+    <header><h1>Dew Ledger</h1><p>Condition an air batch, weigh its condensate, and send the sealed sample to a receiving station.</p></header>
+    <section class="panel inlet" aria-labelledby="inlet-title">
+      <div>
+        <h2 id="inlet-title">Inlet bench</h2>
+        <div class="controls">
+          <label>Feed sample<select id="source"><option value="wet">Wet feed · 18 g/kg</option><option value="dry">Dry feed · 11 g/kg</option></select></label>
+          <button class="secondary" id="reset">Load inlet</button>
+          <button id="prime">Run inlet precool</button>
+        </div>
+        <p id="inlet-read" aria-live="polite"></p>
+        <div class="controls">
+          <button class="secondary" id="witness">Read 18°C witness plate</button>
+          <output id="witness-result"></output>
+        </div>
+      </div>
+      <figure><canvas id="thermal" width="128" height="72" aria-label="Inlet thermal card"></canvas><figcaption>Inlet dry-bulb thermal card <strong id="temperature"></strong></figcaption>
+        <button class="secondary" id="png">Download thermal PNG</button></figure>
+    </section>
+    <section class="panel" aria-labelledby="order-title">
+      <h2 id="order-title">Drying work order</h2>
+      <div class="controls">
+        <label>Maximum energy (kJ)<input id="energy" type="number" step="0.1" min="0" value="32"></label>
+        <label>Maximum dew point (°C)<input id="dew" type="number" step="0.1" value="17"></label>
+      </div>
+      <p id="plan-status" aria-live="polite"></p><div id="orders"></div>
+      <div class="controls action"><button id="advance">Advance selected order</button><output id="next" aria-live="polite"></output></div>
+      <div class="stats" id="stats"></div>
+      <div class="table-wrap"><table aria-label="Recorded heat and condensate"><thead><tr><th>Stage</th><th>In / out °C</th><th>Dry air kg</th><th>Vapor g/kg</th><th>Drain g</th><th>Heat kJ</th><th>Energy kJ</th></tr></thead><tbody id="steps"></tbody></table></div>
+      <div class="controls actions"><button class="secondary" id="save-source">Save source log</button><button class="secondary" id="export-route">Export balance CSV</button><button class="secondary" id="save-seal">Download sealed sample</button></div>
+    </section>
+    <section class="panel" aria-labelledby="station-title">
+      <div class="heading"><h2 id="station-title">Receiving station</h2><output id="verdict" aria-live="polite"></output></div>
+      <p id="receiver-label">Open a sealed sample or finish a work order.</p>
+      <div class="controls">
+        <label>Pressure bench<select id="station"><option value="standard">Standard · 101.325 kPa</option><option value="pressure">High pressure · 115 kPa</option><option value="hood">Covered · 101.325 kPa</option></select></label>
+        <button class="secondary" id="attach">Set station</button><button id="read">Read next plate</button>
+      </div>
+      <div class="table-wrap"><table><caption>Maximum condensate 0.15 g per plate</caption><thead><tr><th>Plate</th><th>Temperature</th><th>Pressure</th><th>Condensate</th></tr></thead><tbody id="reads"></tbody></table></div>
+      <div class="controls actions"><button class="secondary" id="save-station">Save station log</button><button class="secondary" id="export-station">Export samples CSV</button></div>
+    </section>
+    <section class="panel files"><label>Open a source, seal, or station log<input id="open" type="file" accept=".json,application/json"></label><p id="notice" role="status"></p></section>
+  </main>
+  <script type="module" src="src/app.mjs"></script>
+</body>
+</html>
